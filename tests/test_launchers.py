@@ -27,7 +27,12 @@ class LauncherTests(unittest.TestCase):
             self.assertIn('小 助 手 打 开 测 试 站',grammar)
 
     def test_close_phrases_and_emulator_action(self):
-        path=Path(__file__).resolve().parents[1]/'config'/'launchers.json'
+        directory=tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        path=Path(directory.name)/"launchers.json"
+        data=json.loads((Path(__file__).resolve().parents[1]/"defaults/launchers.json").read_text(encoding="utf8"))
+        data["items"].append(dict(type="website",name="测试剧集",phrases=["打开哔哩哔哩凡人修仙传"],url="https://www.bilibili.com/bangumi/play/ep3854828?test=1"))
+        path.write_text(json.dumps(data),encoding="utf8")
         service=LauncherService(path,Mock(),Mock(),{})
         self.assertEqual(service.match('关闭木木')['action'],'stop')
         self.assertEqual(service.match('关闭模拟器')['action'],'stop')

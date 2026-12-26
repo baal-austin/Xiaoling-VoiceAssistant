@@ -28,7 +28,7 @@ def _render(name, size, color):
     # Ant outlined paths are filled silhouettes; inherit the requested tint.
     data = (
         data.replace("<svg ", f'<svg fill="{color}" ', 1)
-        if "fill=" not in data.split(">")[0]
+        if "fill=" not in data.partition("<svg")[2].partition(">")[0]
         else data
     )
     renderer = QSvgRenderer(QByteArray(data.encode()))
@@ -57,3 +57,4 @@ def icon(name, size=24, color=None):
     ]:
         result.addPixmap(_render(name, size, tint), mode, state)
     return result
+

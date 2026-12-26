@@ -19,6 +19,9 @@ def interpreter(model):
 
 class ParaWorker(SpeechWorker):
     ready = False
+    training = False
+    ticket = 0
+    profile = None
     proc = None
 
     def stop(self):
@@ -68,9 +71,10 @@ class ParaWorker(SpeechWorker):
             def audio(data, *args):
                 chunk = audioop.mul(bytes(data), 2, self.gain)
                 rms = audioop.rms(chunk, 2)
-                self.level(min(100, rms // 100))
+                if self.stop_event.is_set():
+                    return
                 try:
-                    q.put_nowait((chunk, rms))
+                    q.put_nowait((chunk, rms, self.ticket))
                 except queue.Full:
                     pass
 
@@ -89,13 +93,23 @@ class ParaWorker(SpeechWorker):
                 last = ("", 0)
                 while not self.stop_event.is_set():
                     try:
-                        chunk, rms = q.get(timeout=0.2)
+                        chunk, rms, captured = q.get(timeout=0.2)
                     except queue.Empty:
+                        continue
+                    if self.stop_event.is_set():
+                        break
+                    if self.level:
+                        self.level(min(100, rms // 100))
+                    if self.training and (not captured or captured != self.ticket):
+                        chunks = []
+                        quiet = 0
+                        pre.clear()
                         continue
                     if not chunks:
                         pre.append(chunk)
                         if rms < 220:
                             continue
+                        ticket = captured
                         chunks = list(pre)
                         pre.clear()
                     else:
@@ -103,24 +117,46 @@ class ParaWorker(SpeechWorker):
                     quiet = quiet + 1 if rms < 150 else 0
                     if quiet < 10 and len(chunks) < 120:
                         continue
+                    if self.training and not ticket:
+                        chunks = []
+                        quiet = 0
+                        continue
                     data = b"".join(chunks)
                     chunks = []
                     quiet = 0
                     start = time.monotonic()
-                    self.proc.stdin.write(base64.b64encode(data) + b"\n")
+                    need = self.training or (self.profile or {}).get("enabled")
+                    self.proc.stdin.write(
+                        (b"!" if need else b"") + base64.b64encode(data) + b"\n"
+                    )
                     self.proc.stdin.flush()
-                    raw = json.loads(self.read(30))
+                    raw, features = json.loads(self.read(30))
+                    from core.personal import match
+
+                    profile = self.profile or {}
+                    template = (
+                        match(features, profile)
+                        if profile.get("enabled") or self.training
+                        else None
+                    )
                     text = normalize(raw, self.corrections)
                     now = time.monotonic()
                     if (
                         not text
+                        and not template
+                        and not self.training
                         or self.stop_event.is_set()
-                        or (text == last[0] and now - last[1] < 2)
+                        or (not self.training and text == last[0] and now - last[1] < 2)
                     ):
                         continue
                     last = (text, now)
                     self.callback(
                         dict(
+                            ticket=ticket,
+                            training=self.training,
+                            features=features if self.training else None,
+                            pcm=data if self.training else None,
+                            template=template,
                             raw=raw,
                             corrected=text,
                             accepted=True,

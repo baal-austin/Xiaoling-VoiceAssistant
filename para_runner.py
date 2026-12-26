@@ -40,6 +40,17 @@ else:
     print("READY", file=out, flush=True)
     for line in sys.stdin.buffer:
         audio = (
-            np.frombuffer(base64.b64decode(line), dtype="<i2").astype("float32") / 32768
+            np.frombuffer(base64.b64decode(line.lstrip(b"!")), dtype="<i2").astype(
+                "float32"
+            )
+            / 32768
         )
-        print(json.dumps(recognize(audio)), file=out, flush=True)
+        from core.personal import mfcc
+
+        print(
+            json.dumps(
+                [recognize(audio), mfcc(audio) if line.startswith(b"!") else []]
+            ),
+            file=out,
+            flush=True,
+        )

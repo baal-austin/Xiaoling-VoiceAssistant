@@ -30,6 +30,7 @@ from core import autostart
 ROOT = Path(__file__).resolve().parents[1]
 
 
+from core import personal
 from core.para import ParaWorker, interpreter
 
 
@@ -46,10 +47,30 @@ class Backend(MainWindow):
             gain=self.gain.value(),
             corrections=self.settings.get("homophones", {}),
         )
+        self.worker.profile = self.personal
         self.worker.start()
 
     def on_recognition(self, item):
         para = isinstance(item, dict) and item.get("engine") == "Paraformer"
+        if isinstance(item, dict) and self.personal:
+            import time
+
+            text = item["corrected"]
+            wake = self.settings["wake_word"]
+            allowed = (
+                self.settings.get("wake_mode") == "direct"
+                or text.startswith(wake)
+                or time.monotonic() < self.dispatcher.awake_until
+            )
+            if allowed or self.test_mode.isChecked():
+                item["corrected"] = personal.resolve(
+                    text,
+                    self.personal,
+                    self.dispatcher.aliases,
+                    wake,
+                    self.dispatcher.launchers,
+                    item.get("template"),
+                )
         if para and not self.test_mode.isChecked():
             text = item["corrected"]
             command = self.dispatcher.match_only(text)
@@ -95,6 +116,11 @@ class LiveWindow(DashboardWindow):
         super().__init__()
         self.setWindowTitle("小聆")
         self.backend = Backend(settings, dispatcher)
+        try:
+            self.backend.personal = personal.load()
+        except (OSError, ValueError):
+            logging.exception("个人语音配置读取失败")
+            self.backend.personal = {}
         self.backend.hide()
         self.backend.setWindowTitle("小聆后台服务")
         self.backend.key_shortcut.setParent(self)
@@ -172,6 +198,9 @@ class LiveWindow(DashboardWindow):
         self.voice_meter = voice.findChild(QProgressBar)
         self.backend.bridge.level.connect(self.voice_meter.setValue)
         self.commands = voice.findChild(DataTable)
+        voice.personal.clicked.connect(self.enroll)
+        voice.edit_video.clicked.connect(self.edit_video_words)
+        self.commands.cellDoubleClicked.connect(self.edit_command_row)
         self.control = self.pages.widget(2).widget()
         self.control.run = self.manual
         self.launch = self.pages.widget(3).widget()
@@ -218,6 +247,77 @@ class LiveWindow(DashboardWindow):
         self.sync_timer.start(400)
         self.sync()
 
+    def enroll(self):
+        from .enrollment import Enrollment
+
+        if self.backend.worker or self.retiring:
+            QMessageBox.information(self, "个人语音录入", "请先在首页停止监听，待麦克风释放后再录入。")
+            return
+        if self.settings.get("engine") != "Paraformer" or not self.settings.get(
+            "para_path"
+        ):
+            QMessageBox.information(self, "个人语音录入", "请先在系统设置中选择可用的 Paraformer 模型。")
+            return
+        dialog = Enrollment(self)
+        if dialog.exec():
+            self.feedback("个人语音配置已保存到本机")
+        self.closing_enrollment = dialog
+        self.retiring = dialog.worker
+        self.restart = False
+        self.listen_button.setEnabled(False)
+
+    def edit_command_row(self, row, column):
+        from .aliases import AliasDialog, update
+        from .video_words import ACTIONS
+
+        source = self.command_sources[row]
+        if column != 2:
+            if source[0] is None and source[1] in ACTIONS:
+                self.edit_video_words()
+            return
+
+        def save(text):
+            self.dispatcher.aliases = update(
+                ROOT / "config/commands.json",
+                self.launch.service,
+                self.settings,
+                self.dispatcher.aliases,
+                self.launch.items,
+                source,
+                text,
+            )
+            if source[0] is None:
+                self.refresh_items(self.launch.items)
+            else:
+                self.launch.reload()
+            if self.backend.worker and not isinstance(self.backend.worker, ParaWorker):
+                self.toggle_voice(True)
+            self.feedback("同义词已保存")
+
+        dlg = AliasDialog(
+            self,
+            self.commands.item(row, 1).text(),
+            self.commands.item(row, 2).text(),
+            save,
+        )
+        dlg.exec()
+        dlg.deleteLater()
+
+    def edit_video_words(self):
+        from .video_words import VideoWords, save_video_words
+
+        def save(entries):
+            items = self.launch.service.items()
+            self.dispatcher.aliases = save_video_words(
+                ROOT / "config/commands.json", entries, items, self.settings
+            )
+            self.refresh_items(items)
+            if self.backend.worker and not isinstance(self.backend.worker, ParaWorker):
+                self.toggle_voice(True)
+            self.feedback("视频语音词已保存，浏览器和模拟器均已更新")
+
+        VideoWords(self, self.dispatcher.aliases, save).exec()
+
     def set_target(self, index):
         kind = self.control.choice.itemData(index)["type"]
         self.settings["selected_control_target"] = (
@@ -227,8 +327,11 @@ class LiveWindow(DashboardWindow):
 
     def refresh_items(self, items):
         self.control.update_targets(items)
-        rows = list(self.dispatcher.aliases.items())
-        for item in items:
+        from .video_words import ACTIONS
+
+        rows = [(ACTIONS.get(k, k), v) for k, v in self.dispatcher.aliases.items()]
+        self.command_sources = [(None, k) for k in self.dispatcher.aliases]
+        for index, item in enumerate(items):
             for key, op in [
                 ("phrases", "打开"),
                 ("close_phrases", "关闭"),
@@ -236,6 +339,7 @@ class LiveWindow(DashboardWindow):
                 ("maximize_phrases", "最大化"),
             ]:
                 if item.get(key):
+                    self.command_sources.append((index, key))
                     rows.append(
                         (
                             ("关闭" if item["type"] == "browser" else op) + item["name"],
@@ -247,7 +351,10 @@ class LiveWindow(DashboardWindow):
             for c, text in enumerate(
                 (key, words[0] if words else "", "；".join(words[1:]))
             ):
-                self.commands.setItem(r, c, QTableWidgetItem(text))
+                cell = QTableWidgetItem(text)
+                if c == 2:
+                    cell.setToolTip((text + "\n" if text else "") + "双击编辑同义词，多个说法用分号隔开")
+                self.commands.setItem(r, c, cell)
 
     def toggle_voice(self, restart=False):
         if self.retiring:
@@ -578,6 +685,9 @@ class LiveWindow(DashboardWindow):
         b = self.backend
         if self.retiring and not self.retiring.thread.is_alive():
             self.retiring = None
+            if getattr(self, "closing_enrollment", None):
+                self.closing_enrollment.deleteLater()
+                self.closing_enrollment = None
             self.listen_button.setEnabled(True)
             if self.restart:
                 b.toggle()

@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>语音助手扩展诊断</title></head>
+<body style="font:14px sans-serif;max-width:680px;padding:16px;line-height:1.8">
+<h2>语音助手扩展诊断</h2>
+<label>本地连接令牌 <input id="token" type="password" size="52"></label>
+<button id="save">保存令牌</button><button id="refresh">刷新诊断</button>
+<p>Python 服务：<strong id="service">检查中</strong><br>
+令牌认证：<strong id="auth">检查中</strong><br>
+最近通信：<span id="lastCommunication">无</span><br>
+最近收到的指令：<span id="lastCommand">无</span><br>
+当前标签：<span id="tab">未知</span><br>
+当前网页视频数量：<span id="videoCount">未知</span><br>
+播放状态：<span id="playing">未知</span><br>
+JavaScript 执行结果：<span id="jsResult">无</span><br>
+失败原因：<span id="error">无</span></p>
+<h3>分层测试</h3>
+<p>第一层：扩展直接控制当前视频</p>
+<button id="directPlay">扩展直接播放</button><button id="directPause">扩展直接暂停</button>
+<p>第二层：Python 发送指令，经扩展控制当前视频</p>
+<button id="pythonPlay">Python 经扩展播放</button><button id="pythonPause">Python 经扩展暂停</button>
+<p>第三层：在语音助手中说“小助手网页播放/暂停”，观察此页最近收到的指令及 JavaScript 结果。</p>
+<p id="testResult">等待测试</p>
+<script src="options.js"></script></body></html>

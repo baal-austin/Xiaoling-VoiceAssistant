@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv*/
+config/
+logs/
+models/
+build/
+dist/
+*.spec
+*.db
+ui_v2/icons/*.svg
+ui_v2/icons/lucide/

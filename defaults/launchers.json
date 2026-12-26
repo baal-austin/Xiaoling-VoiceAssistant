@@ -1,0 +1,107 @@
+{
+  "items": [
+    {
+      "name": "腾讯视频",
+      "type": "website",
+      "url": "https://v.qq.com/",
+      "phrases": [
+        "打开腾讯视频"
+      ],
+      "close_phrases": [
+        "关闭腾讯视频"
+      ]
+    },
+    {
+      "name": "哔哩哔哩",
+      "type": "website",
+      "url": "https://www.bilibili.com/",
+      "phrases": [
+        "打开哔哩哔哩",
+        "打开B站",
+        "打开哔站"
+      ],
+      "close_phrases": [
+        "关闭哔哩哔哩",
+        "关闭B站",
+        "关闭哔站"
+      ]
+    },
+    {
+      "name": "芒果TV",
+      "type": "website",
+      "url": "https://www.mgtv.com/",
+      "phrases": [
+        "打开芒果TV",
+        "打开芒果电视"
+      ],
+      "close_phrases": [
+        "关闭芒果TV",
+        "关闭芒果电视"
+      ]
+    },
+    {
+      "name": "爱奇艺",
+      "type": "website",
+      "url": "https://www.iqiyi.com/",
+      "phrases": [
+        "打开爱奇艺"
+      ],
+      "close_phrases": [
+        "关闭爱奇艺"
+      ]
+    },
+    {
+      "name": "优酷",
+      "type": "website",
+      "url": "https://www.youku.com/",
+      "phrases": [
+        "打开优酷"
+      ],
+      "close_phrases": [
+        "关闭优酷"
+      ]
+    },
+    {
+      "name": "当前网站",
+      "type": "browser",
+      "action": "close_current",
+      "phrases": [
+        "关闭网站",
+        "关闭网页"
+      ]
+    },
+    {
+      "name": "MuMu",
+      "type": "emulator",
+      "action": "start",
+      "phrases": [
+        "打开木木",
+        "打开模拟器"
+      ],
+      "close_phrases": [
+        "关闭木木",
+        "关闭模拟器"
+      ],
+      "show_phrases": [
+        "显示木木",
+        "显示模拟器"
+      ],
+      "maximize_phrases": [
+        "最大化木木",
+        "最大化模拟器"
+      ]
+    },
+    {
+      "name": "红果免费短剧",
+      "type": "android",
+      "package": "com.phoenix.read",
+      "phrases": [
+        "打开红果短剧",
+        "打开红果免费短剧"
+      ],
+      "close_phrases": [
+        "关闭红果短剧"
+      ]
+    }
+  ]
+}

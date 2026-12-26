@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>iframe 视频</title>
+<video id="frameVideo" width="600" height="300" controls loop muted></video>
+<p id="frameStatus">正在生成 iframe 视频</p>
+<script>
+async function prepare(){
+ const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+ const ctx=canvas.getContext('2d');const stream=canvas.captureStream(10);
+ const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});const chunks=[];
+ recorder.ondataavailable=e=>chunks.push(e.data);
+ const done=new Promise(resolve=>recorder.onstop=()=>resolve(URL.createObjectURL(new Blob(chunks,{type:'video/webm'}))));
+ recorder.start();let frame=0;
+ const timer=setInterval(()=>{ctx.fillStyle=frame++%2?'#248046':'#604020';ctx.fillRect(0,0,320,180)},100);
+ await new Promise(resolve=>setTimeout(resolve,4000));clearInterval(timer);recorder.stop();
+ const video=document.getElementById('frameVideo');video.src=await done;
+ document.getElementById('frameStatus').textContent='iframe 视频已就绪';
+ window.addEventListener('message',()=>video.play());
+}
+prepare();
+</script></html>

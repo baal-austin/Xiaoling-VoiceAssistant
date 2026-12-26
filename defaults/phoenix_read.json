@@ -1,0 +1,9 @@
+{
+  "debounce_seconds": 2.0,
+  "swipe": {
+    "x": 0.5,
+    "top": 0.4166666667,
+    "bottom": 0.625,
+    "duration_ms": 400
+  }
+}

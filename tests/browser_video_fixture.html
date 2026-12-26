@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><title>VoiceAssistant 本地视频测试</title>
+<h1>VoiceAssistant 本地视频测试</h1>
+<p id="status">正在生成本地测试视频，请等待约 4 秒。</p>
+<video id="main" width="640" height="360" controls loop muted></video>
+<video id="ad" width="1" height="1" class="ad-video" muted style="display:none"></video>
+<div><button id="prev" aria-label="上一集">上一集</button><span id="episode">第 1 集</span><button id="next" aria-label="下一集">下一集</button></div>
+<button id="iframe-only">切换到 iframe 测试</button>
+<iframe src="browser_video_frame.html" width="680" height="460" title="视频 iframe"></iframe>
+<script>
+async function makeVideo(element) {
+  const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180;
+  const ctx=canvas.getContext('2d');const stream=canvas.captureStream(10);
+  const recorder=new MediaRecorder(stream,{mimeType:'video/webm'});const chunks=[];
+  recorder.ondataavailable=e=>chunks.push(e.data);
+  const done=new Promise(resolve=>recorder.onstop=()=>resolve(URL.createObjectURL(new Blob(chunks,{type:'video/webm'}))));
+  recorder.start();let frame=0;
+  const timer=setInterval(()=>{ctx.fillStyle=frame++%2?'#2060c0':'#8040a0';ctx.fillRect(0,0,320,180);ctx.fillStyle='white';ctx.font='30px sans-serif';ctx.fillText('本地测试视频',30,90)},100);
+  await new Promise(resolve=>setTimeout(resolve,4000));clearInterval(timer);recorder.stop();
+  element.src=await done;await element.play();
+  document.getElementById('status').textContent='视频已就绪。暂停后可检查 paused 属性及画面。';
+}
+makeVideo(document.getElementById('main')).catch(error=>document.getElementById('status').textContent=String(error));
+let episode=1;
+document.getElementById('next').onclick=()=>document.getElementById('episode').textContent=`第 ${++episode} 集`;
+document.getElementById('prev').onclick=()=>document.getElementById('episode').textContent=`第 ${Math.max(1,--episode)} 集`;
+document.getElementById('iframe-only').onclick=()=>{document.getElementById('main').style.display='none';document.querySelector('iframe').contentWindow.postMessage('play','*')};
+</script></html>
